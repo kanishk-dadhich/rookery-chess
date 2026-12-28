@@ -1,0 +1,17 @@
+{
+  "name": "rookery-chess",
+  "main": "server/worker.ts",
+  "compatibility_date": "2026-05-15",
+  "vars": {
+    "CLIENT_ORIGIN": "https://your-account.github.io"
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "rookery",
+      "database_id": "replace-with-your-d1-id",
+      "migrations_dir": "drizzle"
+    }
+  ]
+}
+

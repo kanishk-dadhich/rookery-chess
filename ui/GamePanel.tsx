@@ -3,7 +3,7 @@ import { QRCodeSVG } from 'qrcode.react'
 import { ArrowLeftRight, Check, ChevronFirst, ChevronLast, ChevronLeft, ChevronRight, Clipboard, Copy, Download, Eye, Flag, Handshake, Keyboard, Link2, Pause, Play, Plus, QrCode, RotateCcw, Share2, Square, Trophy } from 'lucide-react'
 import type { Color } from 'chess.js'
 import { canMove, isInvited, isSeat, modeText, outcome, reasonText, sideText, timeText } from '../shared/model.ts'
-import type { Profile, View } from '../shared/model.ts'
+import type { Profile } from '../shared/model.ts'
 import { gameLink } from './useGame.ts'
 import type { Match } from './useGame.ts'
 import { ActionButton, Avatar, Sprig } from './common.tsx'
@@ -27,7 +27,7 @@ export function Links({m}:{m:Match}){
       const url=gameLink(g.id,key)
       const label=watch?'Watch game':g.players[side].name
       const done=copied===side
-      const prompt=agent?'Play a full game of chess as '+agent+' ('+sideText[side]+') in your interactive browser. Open this private player link and join your seat: '+url+' . Keep the link private. Wait for both seats to join. On each of your turns choose your own legal move using the legal move buttons, notation input or chess tools. When it is not your turn, wait for the page to update and continue until the result. If you cannot control a browser, say so.':''
+      const prompt=agent?'Play a full game of chess as '+agent+' ('+sideText[side]+') in your interactive browser. Open this private player link and join your seat.\n'+url+'\nKeep the link private. Wait for both seats to join. On each of your turns choose your own legal move using the legal move buttons, notation input or chess tools. When it is not your turn, use chess_wait if available or wait for the page to update, then continue until the result. If you cannot control a browser, say so.':''
       return <div className={'link-row'+(watch?' watch':'')} key={side}>
         <div className="line">{watch?<Eye/>:<Avatar person={g.players[side]}/>}
           <div className="grow"><strong>{label}</strong><small>{watch?'View only':sideText[side]+' · '+(g.joined[side]?'Joined':'Waiting')}</small></div>
@@ -79,7 +79,7 @@ export function Waiting({m,profile,home,show}:{m:Match,profile:Profile,home:()=>
   }
   return <section className="panel waiting">
     <div className="panel-heading"><h1>{g.owner?(g.mode==='bots'?'Invite players':'Invite opponent'):'Waiting for players'}</h1><Sprig/></div>
-    {g.owner?<p>{g.mode==='online'?'Send the player link to your friend.':'Send each AI its own prompt in a chat with interactive browser access.'} The game starts when both players join.</p>
+    {g.owner?<p>{g.mode==='online'?'Send the player link to your friend.':g.mode==='bots'?'Send each AI its own prompt in a chat with interactive browser access.':'Send the prompt to '+(g.players.w.agent||g.players.b.agent)+' in a chat with interactive browser access.'} The game starts when both players join.</p>
       :<p>{g.role==='watch'?'You’re watching this game.':'You’re playing '+sideText[g.role as Color]+'.'} This board updates automatically when the other player joins.</p>}
     <Links m={m}/>
     <span className="waiting-note" role="status"><i/>{Object.values(g.joined).filter(Boolean).length} of 2 players ready</span>
@@ -112,8 +112,8 @@ export function GamePanel({m,at,review,show,flip,home}:{m:Match,at:number,review
       <p>{role==='watch'?'Watching':role==='host'?(g.mode==='bots'?'Host':'Pass & play'):'Playing '+sideText[role]}{check&&' · Check'}{!live&&' · Move '+Math.ceil(at/2)}</p>}
     </div>
     {g.drawOffer&&participant&&<div className="notice line">{role===g.drawOffer?'Draw offered':'Draw offer'}
-      {role!==g.drawOffer&&<button onClick={()=>m.act({action:'draw'})}>Accept</button>}
-      <button onClick={()=>m.act({action:'decline'})}>{role===g.drawOffer?'Cancel':'Decline'}</button></div>}
+      {role!==g.drawOffer&&<button disabled={m.busy} onClick={()=>m.act({action:'draw'})}>Accept</button>}
+      <button disabled={m.busy} onClick={()=>m.act({action:'decline'})}>{role===g.drawOffer?'Cancel':'Decline'}</button></div>}
     {agent&&turn&&live&&<MoveForm m={m}/>}
     {agent&&<details className="position"><summary>Position (FEN)</summary><code>{fenFor(g)}</code></details>}
     <div className="notation">
@@ -134,18 +134,18 @@ export function GamePanel({m,at,review,show,flip,home}:{m:Match,at:number,review
     {!live&&<button className="secondary" onClick={()=>review(length)}>{ending?'Final position':'Back to live game'}</button>}
     {ending?<div className="round-end">
       {participant&&ending.reason!=='cancel'&&ending.reason!=='stopped'&&<>
-        {g.rematchOffer!==role&&<button className="primary" onClick={()=>m.act({action:'rematch'})}>{g.rematchOffer?'Accept rematch':'Rematch'}</button>}
-        {g.rematchOffer&&<button className="secondary" onClick={()=>m.act({action:'declineRematch'})}>{g.rematchOffer===role?'Cancel rematch':'Decline'}</button>}
+        {g.rematchOffer!==role&&<button className="primary" disabled={m.busy} onClick={()=>m.act({action:'rematch'})}>{g.rematchOffer?'Accept rematch':'Rematch'}</button>}
+        {g.rematchOffer&&<button className="secondary" disabled={m.busy} onClick={()=>m.act({action:'declineRematch'})}>{g.rematchOffer===role?'Cancel rematch':'Decline'}</button>}
       </>}
       <button className="secondary" onClick={home}><Plus/>New game</button>
     </div>:<>
       <div className="match-buttons">
-        {role==='host'&&<button onClick={()=>m.act({action:paused?'resume':'pause'})}>{paused?<Play/>:<Pause/>}{paused?'Resume':'Pause'}</button>}
-        {g.mode==='local'&&role==='host'&&<button disabled={!length||paused} onClick={()=>m.act({action:'undo'})}><RotateCcw/>Undo</button>}
+        {role==='host'&&<button disabled={m.busy} onClick={()=>m.act({action:paused?'resume':'pause'})}>{paused?<Play/>:<Pause/>}{paused?'Resume':'Pause'}</button>}
+        {g.mode==='local'&&role==='host'&&<button disabled={m.busy||!length||paused} onClick={()=>m.act({action:'undo'})}><RotateCcw/>Undo</button>}
         {participant&&<>
-          <button disabled={paused||!!g.drawOffer} onClick={()=>show('draw')}><Handshake/>Draw</button>
-          <button disabled={paused} onClick={()=>show('resign')}><Flag/>Resign</button></>}
-        {g.mode==='bots'&&role==='host'&&<button onClick={()=>show('stop')}><Square/>Stop</button>}
+          <button disabled={m.busy||paused||!!g.drawOffer} onClick={()=>show('draw')}><Handshake/>Draw</button>
+          <button disabled={m.busy||paused} onClick={()=>show('resign')}><Flag/>Resign</button></>}
+        {g.mode==='bots'&&role==='host'&&<button disabled={m.busy} onClick={()=>show('stop')}><Square/>Stop</button>}
       </div>
       {!agent&&<button className="text-button" onClick={()=>show('new')}><Plus/>New game</button>}
     </>}

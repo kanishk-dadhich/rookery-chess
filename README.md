@@ -34,3 +34,5 @@ The production client runs on GitHub Pages and communicates with a separate shar
 
 See [artwork credits and prompts](docs/artwork.md).
 
+
+See [deployment and browser testing](docs/deployment.md) and [third-party notices](public/third-party-notices.txt).

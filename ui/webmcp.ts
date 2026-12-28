@@ -9,7 +9,8 @@ export function useAgent(m:Match,profile:Profile){
   const latest=useRef({m,profile})
   latest.current={m,profile}
   useEffect(()=>{
-    const registry=(document as unknown as {modelContext?:Registry}).modelContext
+    const registry=(document as unknown as {modelContext?:Registry}).modelContext ??
+      (navigator as unknown as {modelContext?:Registry}).modelContext
     if(!m.game||typeof registry?.registerTool!=='function')return
     const stopper=new AbortController()
     function state(g=latest.current.m.game){
@@ -20,6 +21,14 @@ export function useAgent(m:Match,profile:Profile){
     const empty={type:'object',properties:{},additionalProperties:false}
     const tools=[
       {name:'chess_state',description:'Get the current position, your color and your legal moves.',inputSchema:empty,annotations:{readOnlyHint:true},execute:async()=>state()},
+      {name:'chess_wait',description:'Wait up to 15 seconds for your turn, then read the board. Repeat if still waiting.',inputSchema:empty,annotations:{readOnlyHint:true},execute:async()=>{
+        for(let i=0;i<30&&!stopper.signal.aborted;i++){
+          const g=latest.current.m.game
+          if(!g||canMove(g)||isInvited(g)||g.ending||g.drawOffer||g.role==='watch')break
+          await new Promise(resolve=>window.setTimeout(resolve,500))
+        }
+        return state()
+      }},
       {name:'chess_join',description:'Join the chess game in the player seat from this invite.',inputSchema:empty,execute:async()=>{
         const {m,profile}=latest.current
         if(!m.game||!isInvited(m.game))return state()

@@ -56,6 +56,11 @@ export default function Rookery(){
     if(g?.ending)show(null)
   },[g?.id,length,g?.phase])
   useEffect(()=>{document.title=(g&&canMove(g)?'Your turn · ':'')+'Rookery Chess'},[g])
+  useEffect(()=>{
+    if(!g||!matchMedia('(max-width: 900px)').matches)return
+    if(g.phase==='waiting')document.querySelector('.waiting')?.scrollIntoView({block:'nearest'})
+    else if(g.phase==='playing'||g.phase==='ended')document.querySelector('.play-area')?.scrollIntoView({block:'nearest'})
+  },[g?.phase,g?.id])
   const close=()=>show(null)
   function home(){close();m.open(null);seek(null);flip(false)}
   const previewSide=setup.side==='b'?'b':'w'
@@ -126,7 +131,7 @@ export default function Rookery(){
     {g&&(modal==='stop'||modal==='new'||modal==='resign'||modal==='draw')&&<Dialog title={prompt+'?'} onClose={close}>
       <p>{modal==='new'?'This game will stay in My games. A running clock will continue.':modal==='resign'?'Your opponent will win this game.':modal==='stop'?'This closes the match for everyone.':g.mode==='local'?'Both players should agree before ending the game.':'Your opponent can accept or decline.'}</p>
       <div className="line confirm"><button className="secondary" onClick={close}>Go back</button>
-      <button className={modal==='draw'||modal==='new'?'primary':'danger'} onClick={()=>{close();if(modal==='new')home();else void m.act({action:modal})}}>{prompt}</button></div>
+      <button disabled={m.busy} className={modal==='draw'||modal==='new'?'primary':'danger'} onClick={()=>{close();if(modal==='new')home();else void m.act({action:modal})}}>{prompt}</button></div>
     </Dialog>}
   </div>
 }
