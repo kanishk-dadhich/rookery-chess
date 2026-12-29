@@ -15,6 +15,10 @@ import { SetupPanel } from './Setup.tsx'
 import { GamePanel, Waiting, Links, MoveForm } from './GamePanel.tsx'
 import { get, parseLink, put, recents, useGame } from './useGame.ts'
 import { useAgent } from './webmcp.ts'
+import { Analysis } from './analysis/Analysis.tsx'
+import { ImportDialog } from './analysis/ImportDialog.tsx'
+import { example, studyMatch, studyPgn } from './analysis/study.ts'
+import type { Study } from './analysis/study.ts'
 
 const defaults={sound:true,hints:true,coords:true,animate:true,rotate:false,theme:'grove'}
 type Settings=typeof defaults
@@ -33,6 +37,8 @@ export default function Rookery(){
   const [setup,change]=useState<Setup>({...defaultSetup,profile:initialProfile})
   const [settings,update]=useState<Settings>(defaults)
   const [modal,show]=useState<ModalName|null>(null)
+  const [review,setReview]=useState<{study:Study,id:number}|null>(null)
+  const serial=useRef(0)
   const [toast,say]=useState('')
   const timer=useRef<number>(0)
   const notify=useCallback((msg:string)=>{say(msg);clearTimeout(timer.current);timer.current=window.setTimeout(()=>say(''),3500)},[])
@@ -48,7 +54,18 @@ export default function Rookery(){
     change(s=>({...s,profile:get('profile',initialProfile)}))
     update({...defaults,...get('settings',{}),animate:get('settings',{animate:!matchMedia('(prefers-reduced-motion: reduce)').matches}).animate})
   },[])
-  useEffect(()=>{flip(false);seek(null);show(null)},[g?.id,g?.round])
+  useEffect(()=>{flip(false);seek(null);show(null);if(g)setReview(null)},[g?.id,g?.round])
+  useEffect(()=>{
+    const route=()=>{
+      const params=new URLSearchParams(location.search)
+      const demo=!params.has('game')&&params.get('analysis')==='demo'
+      setReview(demo?{study:studyPgn(example,true),id:++serial.current}:null)
+      show(null)
+    }
+    route()
+    window.addEventListener('popstate',route)
+    return ()=>window.removeEventListener('popstate',route)
+  },[])
   useEffect(()=>{
     const hash=g?.id+'-'+g?.round
     if(prev.current===hash&&length&&settings.sound)sound(!!g?.moves.at(-1)?.captured)
@@ -62,7 +79,22 @@ export default function Rookery(){
     else if(g.phase==='playing'||g.phase==='ended')document.querySelector('.play-area')?.scrollIntoView({block:'nearest'})
   },[g?.phase,g?.id])
   const close=()=>show(null)
-  function home(){close();m.open(null);seek(null);flip(false)}
+  function home(){close();setReview(null);m.open(null);seek(null);flip(false)}
+  function openReview(study:Study){
+    close()
+    if(!g && study.source==='demo' && !location.search)history.pushState({},'','?analysis=demo')
+    if(!g && study.source!=='demo' && location.search==='?analysis=demo')history.replaceState({},'',location.pathname)
+    setReview({study,id:++serial.current})
+    window.scrollTo(0,0)
+  }
+  function analyzeGame(){
+    if(g?.ending && g.moves.length)openReview(studyMatch(g))
+  }
+  function closeReview(){
+    if(!g && location.search==='?analysis=demo')history.replaceState({},'',location.pathname)
+    setReview(null)
+    window.scrollTo(0,0)
+  }
   const previewSide=setup.side==='b'?'b':'w'
   const players=g?.players??playersFor(setup,previewSide)
   let bottom:Color=g?(isSeat(g.role)?g.role:'w'):setup.mode==='bots'?'w':previewSide
@@ -81,9 +113,10 @@ export default function Rookery(){
   const prompt=modal==='stop'?(g?.phase==='waiting'?'Cancel invitation':'Stop game'):modal==='resign'?'Resign':modal==='draw'?(g?.mode==='local'?'Agree to a draw':'Offer a draw'):'New game'
   return <div className="shell" data-theme={settings.theme}>
     <PieceDefs/><img className="backdrop" src="./art/lake.webp" alt="" fetchPriority="high"/>
-    <Header profile={setup.profile} home={()=>g&&!g.ending?show('new'):home()} show={show} modal={modal}
+    <Header analyzing={!!review} profile={setup.profile} home={()=>g&&!g.ending?show('new'):home()} show={show} modal={modal}
       sound={settings.sound} toggle={()=>{if(!settings.sound)sound();prefs({sound:!settings.sound});notify(settings.sound?'Sound off':'Sound on')}}/>
-    <main className="table">
+    {review?<Analysis key={review.id} study={review.study} bottom={review.study.source==='match'?bottom:flipped?'b':'w'}
+      flip={()=>flip(!flipped)} coords={settings.coords} animate={settings.animate} close={closeReview}/>:<main className="table">
       <section className="play-area" aria-label="Chess game">
         {bar(other(bottom))}
         <Board fen={fen} bottom={bottom} interactive={!m.busy&&!m.loading&&!m.problem&&(!g||canMove(g)&&at===length)}
@@ -96,8 +129,9 @@ export default function Rookery(){
         <button className="primary" onClick={m.reload}>Retry</button><button className="secondary" onClick={home}>New game</button></section>:
         !g?<SetupPanel setup={setup} change={change} start={()=>m.start(setup)} busy={m.busy} join={()=>show('join')}/>:
         g.phase==='waiting'?<Waiting m={m} home={home} profile={setup.profile} show={show}/>:
-        <GamePanel m={m} at={at} review={x=>seek(x===length?null:x)} show={show} flip={()=>flip(!flipped)} home={home}/>}
-    </main>
+        <GamePanel analyze={analyzeGame} m={m} at={at} review={x=>seek(x===length?null:x)} show={show} flip={()=>flip(!flipped)} home={home}/>}
+    </main>}
+    {modal==='analysis'&&<ImportDialog close={close} open={openReview} active={!!(m.loading||g&&!g.ending)} review={g?.ending&&length?analyzeGame:undefined}/>}
     {m.offline&&!m.problem&&<button className="offline" onClick={()=>m.refresh(true)}>Reconnecting… Retry</button>}
     {toast&&<div className="toast" role="status" onClick={()=>say('')}>{toast}<X/></div>}
     {modal==='share'&&g&&<Dialog title="Share game" onClose={close}><p>Send each player only their own link. Anyone with a player link can control that seat.</p><Links m={m}/></Dialog>}
@@ -105,7 +139,7 @@ export default function Rookery(){
     {modal==='history'&&<Dialog title="My games" onClose={close}>
       {recents().length===0?<p>Games you play in this browser will appear here.</p>:<div className="recent">{recents().map(e=>{
         const s=e.summary
-        return <button key={s.id+s.role} onClick={()=>{close();m.restore(e)}}>
+        return <button key={s.id+s.role} onClick={()=>{close();setReview(null);m.restore(e)}}>
           <Avatar person={s.players.w}/><div className="grow"><strong>{s.players.w.name} vs {s.players.b.name}</strong>
           <small>{modeText[s.mode]} · {s.ending?outcome(s.ending):s.phase} · {new Date(s.updated).toLocaleDateString()}</small></div><ChevronRight/>
         </button>})}</div>}

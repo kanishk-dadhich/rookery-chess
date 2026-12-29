@@ -361,3 +361,12 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+Stockfish 19 Lite (stockfish.js 19.0.2)
+=======================================
+Copyright the Stockfish developers and contributors.
+Stockfish.js 19 copyright 2026 Chess.com, LLC.
+Distributed unmodified under GNU GPL v3.
+Full license in engine/COPYING.txt.
+Corresponding source and build instructions in engine/README.txt.
+https://github.com/nmrugg/stockfish.js/tree/v19.0.2

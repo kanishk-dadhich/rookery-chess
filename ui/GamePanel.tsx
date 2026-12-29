@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { QRCodeSVG } from 'qrcode.react'
-import { ArrowLeftRight, Check, ChevronFirst, ChevronLast, ChevronLeft, ChevronRight, Clipboard, Copy, Download, Eye, Flag, Handshake, Keyboard, Link2, Pause, Play, Plus, QrCode, RotateCcw, Share2, Square, Trophy } from 'lucide-react'
+import { ArrowLeftRight, ChartNoAxesCombined, Check, ChevronFirst, ChevronLast, ChevronLeft, ChevronRight, Clipboard, Copy, Download, Eye, Flag, Handshake, Keyboard, Link2, Pause, Play, Plus, QrCode, RotateCcw, Share2, Square, Trophy } from 'lucide-react'
 import type { Color } from 'chess.js'
 import { canMove, isInvited, isSeat, modeText, outcome, reasonText, sideText, timeText } from '../shared/model.ts'
 import type { Profile } from '../shared/model.ts'
@@ -87,7 +87,7 @@ export function Waiting({m,profile,home,show}:{m:Match,profile:Profile,home:()=>
   </section>
 }
 
-export function GamePanel({m,at,review,show,flip,home}:{m:Match,at:number,review:(x:number)=>void,show:(x:ModalName)=>void,flip:()=>void,home:()=>void}) {
+export function GamePanel({m,at,review,show,flip,home,analyze}:{m:Match,at:number,review:(x:number)=>void,show:(x:ModalName)=>void,flip:()=>void,home:()=>void,analyze:()=>void}) {
   const g=m.game!,{role,ending,moves}=g
   const list=useRef<HTMLDivElement>(null)
   const length=moves.length
@@ -132,6 +132,7 @@ export function GamePanel({m,at,review,show,flip,home}:{m:Match,at:number,review
       </div>
     </div>
     {!live&&<button className="secondary" onClick={()=>review(length)}>{ending?'Final position':'Back to live game'}</button>}
+    {ending&&length>0&&<button className="analyze-game" onClick={analyze}><ChartNoAxesCombined/>Analyze game</button>}
     {ending?<div className="round-end">
       {participant&&ending.reason!=='cancel'&&ending.reason!=='stopped'&&<>
         {g.rematchOffer!==role&&<button className="primary" disabled={m.busy} onClick={()=>m.act({action:'rematch'})}>{g.rematchOffer?'Accept rematch':'Rematch'}</button>}

@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import type { KeyboardEvent, PointerEvent } from 'react'
+import type { KeyboardEvent, PointerEvent, ReactNode } from 'react'
 import { Chess, SQUARES } from 'chess.js'
 import type { Color, Square } from 'chess.js'
 import { pieceNames, sideText } from '../shared/model.ts'
@@ -12,7 +12,8 @@ type BoardProps = {
   bottom: Color
   interactive: boolean
   preview: boolean
-  last?: Ply
+  last?: Pick<Ply,'from'|'to'|'after'>
+  badge?: ReactNode
   onMove: (move: MoveInput) => void
   onBlocked: () => void
   hints: boolean
@@ -23,7 +24,7 @@ type Drag = { from: Square, x: number, y: number, size:number, target?:Square }
 type Pointer = { id: number, from: Square, x: number, y: number, moved: boolean }
 type Choice = { from: Square, to: Square }
 
-export function Board({fen,bottom,interactive,preview,last,onMove,onBlocked,hints,coords,animate}: BoardProps) {
+export function Board({fen,bottom,interactive,preview,last,badge,onMove,onBlocked,hints,coords,animate}: BoardProps) {
   const boardRef = useRef<HTMLDivElement>(null)
   const board = useMemo(() => new Chess(fen), [fen])
   const cells = useMemo(() => bottom === 'w' ? SQUARES : SQUARES.slice().reverse(), [bottom])
@@ -122,7 +123,7 @@ export function Board({fen,bottom,interactive,preview,last,onMove,onBlocked,hint
   return <>
     <div className={'board-shell' + (preview ? ' preview' : '')}>
       <div ref={boardRef} className={'board' + (interactive ? ' playable' : '')} role="group"
-        aria-label={'Chessboard, ' + sideText[turn] + ' to move. Arrow keys navigate, Enter selects, Escape clears.'}
+        aria-label={'Chessboard, ' + sideText[turn] + (interactive ? ' to move. Arrow keys navigate, Enter selects, Escape clears.' : ' to move. Read only.')}
         onPointerMove={glide} onPointerUp={drop} onPointerCancel={() => { pointer.current=null; setDrag(undefined); select(undefined) }}
         onDragStart={e => e.preventDefault()} onContextMenu={e => e.preventDefault()}>
         {cells.map((square,i) => {
@@ -147,6 +148,7 @@ export function Board({fen,bottom,interactive,preview,last,onMove,onBlocked,hint
             {coords && i % 8 === 0 && <span className="rank">{square[1]}</span>}
             {coords && i >= 56 && <span className="file">{square[0]}</span>}
             {piece && <Piece type={piece.type} color={piece.color} className={drag?.from===square?'lifted':''}/>}
+            {last?.to === square && badge}
             {hints && legal && <span className={legal.captured ? 'take-marker' : 'move-marker'}/>}
           </button>
         })}
